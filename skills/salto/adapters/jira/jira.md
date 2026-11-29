@@ -16,7 +16,7 @@ jira.<type_name>.instance.<element_name>
 
 - **Status** ids are lowercased: `In Progress` → `jira.Status.instance.in_progress@s`.
 - **Custom field** ids are `<name>__<type>__c`, escaped as one string: `Risk Score` (type `…:float`) → `jira.Field.instance.Risk_Score__float__c@suuuu`. Salto doesn't use `customfield_10001` as the element id.
-- **System field** ids are `<name>__<type>`, with no `__c` (only custom fields end with `__c`). The type is the field's `schema.type`: `Assignee` → `jira.Field.instance.Assignee__user`, `Due date` → `jira.Field.instance.Due_date__date@suu`. A system field with no `schema` is just its name: `jira.Field.instance.Images`.
+- **System field** ids are `<name>__<type>`, with no `__c` (only custom fields end with `__c`). The type is the field's `schema.type`: `Assignee` → `jira.Field.instance.Assignee__user`, `Due date` → `jira.Field.instance.Due_date__date@suu`. A system field with no `schema` is just its name: `jira.Field.instance.Images`. Some fields that look built-in are custom fields, so they end with `__c`: `Sprint__gh_sprint__c@uubuu`, `Start_date__datepicker__c@suuuu`.
 
 When in doubt, copy the id from an existing fetched element rather than deriving it.
 
@@ -95,9 +95,9 @@ jira.IssueType Story {
 
 Statuses are references to global `Status` elements. Transitions are a **map**, not a list, keyed `<name>__From__<from status>__<Type>` (the escaped form of `<name>::From: <from status>::<Type>`; initial transitions use `none`, global ones use `any status`).
 
-- **Several source statuses:** the names are sorted (uppercase before lowercase) and joined with `,`. `Reopen` from `Done` and `In Review` → `Reopen__From__Done_In_Review__Directed@fffszdsff`.
+- **Several source statuses:** the names are sorted by character code (so uppercase letters come before lowercase) and joined with `,`. `Reopen` from `Done` and `In Review` → `Reopen__From__Done_In_Review__Directed@fffszdsff`.
 - **Loop transitions** (no `links` and no `toStatusReference`; on Server / DC, no `from` and no `to`) use `any status` and the type `Circular`, although their `type` is global: `Refresh__From__any_status__Circular@fffssff`.
-- **Duplicate keys:** when transitions get the same key, each one gets `::1`, `::2`, … before escaping (`Approve__From__In_Review__Directed__1@fffssffff`), and fetch warns that they are not unique. Copy these keys from the fetched element, or rename the transitions in Jira and fetch again.
+- **Duplicate keys:** when transitions get the same key, each one gets `::1`, `::2`, … before escaping (`Approve__From__In_Review__Directed__1@fffssffff`), and fetch warns that they are not unique. Salto blocks deploying a workflow that has such keys ("Workflow transitions must be unique"), so before you change that workflow, rename the transitions in Jira so they are unique and fetch again.
 
 ```nacl
 jira.WorkflowConfiguration Engineering_Review@s {
@@ -224,9 +224,10 @@ jira.ProjectRoleMembership Platform_group_platform_team@uub {
 ```
 
 - Set exactly one of `accountId` (a user; `id` is the account id on Cloud and the username on Server / DC) or `group` (a `Group` reference; a fetched `group` can also be a plain name string, so leave it as it is).
-- The element id starts from the project's element id with the `@` escaping undone (`Sales_Ops@s` → `Sales Ops`). Add `_<account id or username>` or `_group_<group name>`, then escape the whole string again: `Sales_Ops_5b10ac8d82e05b22cc7d4ef5@su`, `Sales_Ops_group_platform_team@suub`.
+- The element id starts from the project's element id with the `@` escaping undone (`Sales_Ops@s` → `Sales Ops`). Add `_<account id or username>` or `_group_<group name>`, then escape the whole string again: `Sales_Ops_5b10ac8d82e05b22cc7d4ef5@su`, `Sales_Ops_group_platform_team@suub`. `<group name>` is the group's name in Jira, which can differ from its `Group` element id, so copy existing ids when you can.
 - `roles` must hold at least one `ProjectRole` reference, and not `atlassian-addons-project-access`. To move a member between roles, edit `roles`. To remove a member from the project, delete the element. A membership can't move to another project.
 - Members are fetched only for company-managed projects. Team-managed projects and app users (such as Automation for Jira) are skipped. On Cloud, if fetch can't read the user list, it keeps app users and shows a warning.
+- If fetch can't read the roles of every project (or `Project` or `ProjectRole` is excluded), it keeps all existing membership elements and shows a warning. Removals made in Jira show up only after a fully successful fetch.
 - Turning the flag off removes these elements from the workspace on the next fetch. Nothing is deleted in Jira.
 
 ---
@@ -301,7 +302,7 @@ workflowScheme = "Engineering Default"
   }
   ```
 
-  Smart values use the same references: `{{issue.${ jira.Field.instance.Risk_Score__float__c@suuuu.name }}}`.
+  Smart values use the same references: `{{issue.${ jira.Field.instance.Risk_Score__float__c@suuuu.name }}}` by name, or `{{issue.${ jira.Field.instance.Risk_Score__float__c@suuuu }}}` by id.
 
 A raw `customfield_10042` or field name means Salto couldn't match it, for example because the field isn't fetched or two fields have that name (for JQL and smart values, fetch warns about the second case). JQL and smart values also stay plain text when the workspace sets `fetch.parseTemplateExpressions = false`. Plain strings aren't tracked by Salto's reference graph.
 

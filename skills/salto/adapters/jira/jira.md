@@ -12,10 +12,11 @@ An element is **declared** as `jira.<type_name> <element_name> { ... }` and **re
 jira.<type_name>.instance.<element_name>
 ```
 
-`<element_name>` is the element's name, case kept. A name made only of letters, digits and `_` is used as-is (`Story`). Otherwise every other character is replaced by `_` and an `@` suffix lists one code per escaped character, underscores included: `s` space, `f` colon, `b` hyphen, `v` dot, `d` slash, `u` underscore. When every escaped character is the same, the code appears only once. For example, `Engineering Review` becomes `Engineering_Review@s`, `Waiting for Support` becomes `Waiting_for_Support@s` (not `@ss`), and `Sales: Lead Workflow` becomes `Sales__Lead_Workflow@fss`. Two types differ:
+`<element_name>` is the element's name, case kept. A name made only of letters, digits and `_` is used as-is (`Story`). Otherwise every other character is replaced by `_` and an `@` suffix lists one code per escaped character, underscores included: `s` space, `f` colon, `b` hyphen, `v` dot, `d` slash, `zd` comma, `u` underscore. When every escaped character is the same, the code appears only once. For example, `Engineering Review` becomes `Engineering_Review@s`, `Waiting for Support` becomes `Waiting_for_Support@s` (not `@ss`), and `Sales: Lead Workflow` becomes `Sales__Lead_Workflow@fss`. Statuses and fields differ:
 
 - **Status** ids are lowercased: `In Progress` → `jira.Status.instance.in_progress@s`.
 - **Custom field** ids are `<name>__<type>__c`, escaped as one string: `Risk Score` (type `…:float`) → `jira.Field.instance.Risk_Score__float__c@suuuu`. Salto doesn't use `customfield_10001` as the element id.
+- **System field** ids are `<name>__<type>`, with no `__c` (only custom fields end with `__c`). The type is the field's `schema.type`: `Assignee` → `jira.Field.instance.Assignee__user`, `Due date` → `jira.Field.instance.Due_date__date@suu`. A system field with no `schema` is just its name: `jira.Field.instance.Images`.
 
 When in doubt, copy the id from an existing fetched element rather than deriving it.
 
@@ -26,6 +27,7 @@ When in doubt, copy the id from an existing fetched element rather than deriving
 | `Project`                       | Project                                                                 |
 | `ProjectCategory`               | Project category                                                        |
 | `ProjectRole`                   | Project role definition                                                 |
+| `ProjectRoleMembership`         | Project role members: one user or group's roles in a project (opt-in)   |
 | `IssueType`                     | Issue type                                                              |
 | `IssueTypeScheme`               | Issue type scheme (which issue types a project allows)                  |
 | `IssueTypeScreenScheme`         | Mapping of issue type → screen scheme                                   |
@@ -92,6 +94,10 @@ jira.IssueType Story {
 ### Workflow (Cloud: `WorkflowConfiguration`)
 
 Statuses are references to global `Status` elements. Transitions are a **map**, not a list, keyed `<name>__From__<from status>__<Type>` (the escaped form of `<name>::From: <from status>::<Type>`; initial transitions use `none`, global ones use `any status`).
+
+- **Several source statuses:** the names are sorted (uppercase before lowercase) and joined with `,`. `Reopen` from `Done` and `In Review` → `Reopen__From__Done_In_Review__Directed@fffszdsff`.
+- **Loop transitions** (no `links` and no `toStatusReference`; on Server / DC, no `from` and no `to`) use `any status` and the type `Circular`, although their `type` is global: `Refresh__From__any_status__Circular@fffssff`.
+- **Duplicate keys:** when transitions get the same key, each one gets `::1`, `::2`, … before escaping (`Approve__From__In_Review__Directed__1@fffssffff`), and fetch warns that they are not unique. Copy these keys from the fetched element, or rename the transitions in Jira and fetch again.
 
 ```nacl
 jira.WorkflowConfiguration Engineering_Review@s {
@@ -185,6 +191,44 @@ jira.PermissionScheme Engineering_Permissions@s {
 }
 ```
 
+### Project role members (`ProjectRoleMembership`)
+
+Opt-in, on Cloud and Server / DC: set `enableProjectRoleMemberships = true` under `fetch` in `salto.config/adapters/jira/jira.nacl`, then fetch. Deploying these elements also needs the flag. Each element is one user or one group in one project, with every role it holds there. The files are in the project's folder, under `projectRoleMemberships/`.
+
+```nacl
+jira.ProjectRoleMembership Platform_5b10ac8d82e05b22cc7d4ef5 {
+  accountId = {
+    id = "5b10ac8d82e05b22cc7d4ef5"
+    displayName = "Jane Doe"
+  }
+  roles = [
+    jira.ProjectRole.instance.Administrators,
+    jira.ProjectRole.instance.Developers,
+  ]
+  _parent = [
+    jira.Project.instance.Platform,
+  ]
+  _alias = "Jane Doe (PLAT)"
+}
+
+jira.ProjectRoleMembership Platform_group_platform_team@uub {
+  group = jira.Group.instance.platform_team@b
+  roles = [
+    jira.ProjectRole.instance.Developers,
+  ]
+  _parent = [
+    jira.Project.instance.Platform,
+  ]
+  _alias = "platform-team (PLAT)"
+}
+```
+
+- Set exactly one of `accountId` (a user; `id` is the account id on Cloud and the username on Server / DC) or `group` (a `Group` reference).
+- The element id is `<project element name>_<account id or username>` or `<project element name>_group_<group name>`, escaped as one string.
+- `roles` must hold at least one `ProjectRole` reference, and not `atlassian-addons-project-access`. To move a member between roles, edit `roles`. To remove a member from the project, delete the element. A membership can't move to another project.
+- Members are fetched only for company-managed projects. Team-managed projects and app users (such as Automation for Jira) are skipped.
+- Turning the flag off removes these elements from the workspace on the next fetch. Nothing is deleted in Jira.
+
 ---
 
 ## Common Change Patterns
@@ -240,7 +284,26 @@ workflowScheme = jira.WorkflowScheme.instance.Engineering_Default@s
 workflowScheme = "Engineering Default"
 ```
 
-Custom field references inside automations or filters often live as string literals (`"customfield_10042"`) because the Jira API itself uses that format. That's acceptable when the target is a stable Jira-assigned identifier; just be aware those won't be tracked by Salto's reference graph.
+**Fields inside JQL and automations are references too**, not `"customfield_10042"` strings. Keep that form when editing:
+
+- JQL (for example a `Filter`'s `jql` or a `Board`'s `subQuery`) is stored as a template. A field written by id becomes `${ jira.Field.instance.<field> }` (`cf[10042]` → `cf[${ jira.Field.instance.<field> }]`), a field written by name becomes `${ jira.Field.instance.<field>.name }`, and values such as projects and statuses become references too. `project = PLAT AND "Risk Score" > 5 AND status != Done` is stored as:
+
+  ```nacl
+  jql = "${ jira.Field.instance.Project__project } = ${ jira.Project.instance.Platform.key } AND \"${ jira.Field.instance.Risk_Score__float__c@suuuu.name }\" > 5 AND ${ jira.Field.instance.Status__status } != ${ jira.Status.instance.done.name }"
+  ```
+
+- In automations, a field selector's `value` is a `Field` reference, or `jira.Field.instance.<field>.name` when the rule stores the field's name:
+
+  ```nacl
+  field = {
+    type = "ID"
+    value = jira.Field.instance.Risk_Score__float__c@suuuu
+  }
+  ```
+
+  Smart values use the same references: `{{issue.${ jira.Field.instance.Risk_Score__float__c@suuuu.name }}}`.
+
+A raw `customfield_10042` or field name means Salto couldn't match it, for example because the field isn't fetched or two fields have that name (for JQL and smart values, fetch warns about the second case). JQL and smart values also stay plain text when the workspace sets `fetch.parseTemplateExpressions = false`. Plain strings aren't tracked by Salto's reference graph.
 
 ---
 

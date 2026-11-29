@@ -193,7 +193,7 @@ jira.PermissionScheme Engineering_Permissions@s {
 
 ### Project role members (`ProjectRoleMembership`)
 
-Opt-in, on Cloud and Server / DC: set `enableProjectRoleMemberships = true` under `fetch` in `salto.config/adapters/jira/jira.nacl`, then fetch. Deploying these elements also needs the flag. Each element is one user or one group in one project, with every role it holds there. The files are in the project's folder, under `projectRoleMemberships/`.
+Opt-in, on Cloud and Server / DC: set `enableProjectRoleMemberships = true` under `fetch` in `salto.config/adapters/jira/jira.nacl`, then fetch. If you can't edit that file (for example, the environment is managed in Salto), ask the user to turn the option on. Deploying these elements also needs the flag. Each element is one user or one group in one project, with every role it holds there. The files are in the project's folder, under `projectRoleMemberships/`.
 
 ```nacl
 jira.ProjectRoleMembership Platform_5b10ac8d82e05b22cc7d4ef5 {
@@ -223,10 +223,10 @@ jira.ProjectRoleMembership Platform_group_platform_team@uub {
 }
 ```
 
-- Set exactly one of `accountId` (a user; `id` is the account id on Cloud and the username on Server / DC) or `group` (a `Group` reference).
-- The element id is `<project element name>_<account id or username>` or `<project element name>_group_<group name>`, escaped as one string.
+- Set exactly one of `accountId` (a user; `id` is the account id on Cloud and the username on Server / DC) or `group` (a `Group` reference; a fetched `group` can also be a plain name string, so leave it as it is).
+- The element id starts from the project's element id with the `@` escaping undone (`Sales_Ops@s` → `Sales Ops`). Add `_<account id or username>` or `_group_<group name>`, then escape the whole string again: `Sales_Ops_5b10ac8d82e05b22cc7d4ef5@su`, `Sales_Ops_group_platform_team@suub`.
 - `roles` must hold at least one `ProjectRole` reference, and not `atlassian-addons-project-access`. To move a member between roles, edit `roles`. To remove a member from the project, delete the element. A membership can't move to another project.
-- Members are fetched only for company-managed projects. Team-managed projects and app users (such as Automation for Jira) are skipped.
+- Members are fetched only for company-managed projects. Team-managed projects and app users (such as Automation for Jira) are skipped. On Cloud, if fetch can't read the user list, it keeps app users and shows a warning.
 - Turning the flag off removes these elements from the workspace on the next fetch. Nothing is deleted in Jira.
 
 ---
@@ -286,7 +286,7 @@ workflowScheme = "Engineering Default"
 
 **Fields inside JQL and automations are references too**, not `"customfield_10042"` strings. Keep that form when editing:
 
-- JQL (for example a `Filter`'s `jql` or a `Board`'s `subQuery`) is stored as a template. A field written by id becomes `${ jira.Field.instance.<field> }` (`cf[10042]` → `cf[${ jira.Field.instance.<field> }]`), a field written by name becomes `${ jira.Field.instance.<field>.name }`, and values such as projects and statuses become references too. `project = PLAT AND "Risk Score" > 5 AND status != Done` is stored as:
+- JQL (for example a `Filter`'s `jql` or a `Board`'s `subQuery`) is stored as a template. A field written by id becomes `${ jira.Field.instance.<field> }` (`cf[10042]` → `cf[${ jira.Field.instance.<field> }]`), a field written by name becomes `${ jira.Field.instance.<field>.name }` (unless the name is also a field id, like `Status`), and values such as projects and statuses become references too. `project = PLAT AND "Risk Score" > 5 AND status != Done` is stored as:
 
   ```nacl
   jql = "${ jira.Field.instance.Project__project } = ${ jira.Project.instance.Platform.key } AND \"${ jira.Field.instance.Risk_Score__float__c@suuuu.name }\" > 5 AND ${ jira.Field.instance.Status__status } != ${ jira.Status.instance.done.name }"

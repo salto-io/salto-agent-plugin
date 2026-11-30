@@ -19,7 +19,7 @@ Answer questions about a Salto workspace without making any changes. Reads NACL 
 ## Rules
 
 - Answer only from the workspace files (NACLs and `static-resources/`) and `salto-cli`.
-- Before you read NACLs, the workspace's adapter knowledge must be loaded (SKILL.md, Step 3, **Load adapter knowledge first**). If it isn't yet, load it now.
+- Before you read element NACLs, the workspace's adapter knowledge must be loaded (SKILL.md, Step 3, **Load adapter knowledge first**). If it isn't yet, load it now.
 - Never run `sf` or `sfdx` (the Salesforce CLI) to query or inspect the org: no `sf data query`, `sf sobject describe`, `sf org ...`, `sf apex ...`. This holds even when the user says their `sf` CLI is logged in.
 - If the workspace doesn't hold the answer (for example, records of an object that is not in the Salesforce `fetch.data.includeObjects`), say so and stop. You may explain how to bring the data into Salto (change the env's fetch settings in Salto, then fetch), but don't make that change here, and don't offer to run `sf` instead.
 

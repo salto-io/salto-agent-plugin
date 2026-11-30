@@ -102,10 +102,10 @@ Keywords that signal EXPLORE: `what`, `show`, `list`, `which`, `how many`, `expl
 
 ### Load adapter knowledge first (DEPLOY and EXPLORE)
 
-Do this right after you read the route's workflow file, before you follow any of its steps (its CLI checks included), and before you read, edit or write any NACL. It needs only file reads, no commands, so do it even when you won't run any command:
+Do this right after you read the route's workflow file, before you follow any of its steps (its CLI checks included), and before you read, edit or write any element NACL (reading files under `salto.config/` for this step is fine). It needs no network or `salto-cli` commands, so do it even when you won't run any:
 
-1. Workspace: the `--workspace` path in `$ARGUMENTS`, else the current folder if it holds `salto.config/workspace.nacl`. If there is neither, skip this; the workflow stops with its own message.
-2. Adapters: the folder names under `<workspace>/salto.config/adapters/` (for example `jira`). List them with your file tools. This is the same list `salto-cli deployment preflight` reports as `workspace.adapters`.
+1. Workspace: the `--workspace` path in `$ARGUMENTS`, else the current folder if it holds `salto.config/workspace.nacl`. If there is neither, skip this step.
+2. Adapters: glob `<workspace>/salto.config/adapters/*/*.nacl` (`salto.config/adapters/*` finds nothing, because that folder holds only folders). The parent folder of each match is an adapter, counted once: `salto.config/adapters/jira/jira.nacl` → `jira`. This is the same list `salto-cli deployment preflight` reports as `workspace.adapters`. If a folder name is an account name rather than an adapter name, map it with `accountToServiceName` in `<workspace>/salto.config/envs.nacl`.
 3. For each adapter, read `<SKILL_DIR>/adapters/<adapter>/<adapter>.md` if it exists (skip missing ones silently), plus the Salesforce sub-adapter files (Step 1).
 
 The adapter files hold the element id and NACL shape rules. Without them, new ids and keys often don't match what Salto fetches.
@@ -114,7 +114,7 @@ The adapter files hold the element id and NACL shape rules. Without them, new id
 
 1. Print: `Routing to cpq-to-rlm-migration workflow...`
 2. Read `<SKILL_DIR>/adapters/salesforce/cpq-to-rlm-migration.md` into context.
-3. Execute the instructions with the full original `$ARGUMENTS` unchanged. That workflow loads both `<SKILL_DIR>/adapters/salesforce/cpq.md` and `<SKILL_DIR>/adapters/salesforce/rlm.md`, reads the CPQ source read-only, **stops to ask the user about lossy/ambiguous areas it can't decide from the data (a Clarification Gate — mandatory even in auto mode; never fabricate selling models/terms/prices/rule behavior)**, and stops again at a human gate before any real deploy.
+3. Execute the instructions with the full original `$ARGUMENTS` unchanged. That workflow loads `<SKILL_DIR>/adapters/salesforce/salesforce.md`, `<SKILL_DIR>/adapters/salesforce/cpq.md` and `<SKILL_DIR>/adapters/salesforce/rlm.md`, reads the CPQ source read-only, **stops to ask the user about lossy/ambiguous areas it can't decide from the data (a Clarification Gate — mandatory even in auto mode; never fabricate selling models/terms/prices/rule behavior)**, and stops again at a human gate before any real deploy.
 
 **If PROMOTE:**
 

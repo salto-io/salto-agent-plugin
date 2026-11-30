@@ -17,7 +17,8 @@ Therefore this workflow:
 
 ## Step 0 — Load adapter knowledge
 
-Read both by their full path (`<SKILL_DIR>` is this skill's folder; see SKILL.md, Step 1):
+Read these by their full path (`<SKILL_DIR>` is this skill's folder; see SKILL.md, Step 1):
+- `<SKILL_DIR>/adapters/salesforce/salesforce.md` — Salesforce NACL conventions (reference syntax, `_alias`), used in Phase 3.
 - `<SKILL_DIR>/adapters/salesforce/cpq.md` — source semantics (SBQQ/sbaa record shapes, fields, deploy quirks).
 - `<SKILL_DIR>/adapters/salesforce/rlm.md` — target semantics (RLM objects, saltoID Name/Code keys, exact field API names, Draft-status quirk). **`rlm.md` is the source of truth for exact RLM field names** — this file maps at the object/concept level.
 

@@ -100,6 +100,16 @@ Keywords that signal EXPLORE: `what`, `show`, `list`, `which`, `how many`, `expl
 
 ## Step 3: Act on classification
 
+### Load adapter knowledge first (DEPLOY and EXPLORE)
+
+Do this right after you read the route's workflow file, before you follow any of its steps (its CLI checks included), and before you read, edit or write any NACL. It needs only file reads, no commands, so do it even when you won't run any command:
+
+1. Workspace: the `--workspace` path in `$ARGUMENTS`, else the current folder if it holds `salto.config/workspace.nacl`. If there is neither, skip this; the workflow stops with its own message.
+2. Adapters: the folder names under `<workspace>/salto.config/adapters/` (for example `jira`). List them with your file tools. This is the same list `salto-cli deployment preflight` reports as `workspace.adapters`.
+3. For each adapter, read `<SKILL_DIR>/adapters/<adapter>/<adapter>.md` if it exists (skip missing ones silently), plus the Salesforce sub-adapter files (Step 1).
+
+The adapter files hold the element id and NACL shape rules. Without them, new ids and keys often don't match what Salto fetches.
+
 **If MIGRATE:**
 
 1. Print: `Routing to cpq-to-rlm-migration workflow...`
@@ -116,13 +126,15 @@ Keywords that signal EXPLORE: `what`, `show`, `list`, `which`, `how many`, `expl
 
 1. Print: `Routing to salto-deploy workflow...`
 2. Read `<SKILL_DIR>/references/salto-deploy.md` into context.
-3. Execute the instructions with the full original `$ARGUMENTS` unchanged. The reference file uses `<SKILL_DIR>` for paths to adapter knowledge (e.g. `<SKILL_DIR>/adapters/zendesk/zendesk.md`).
+3. Load adapter knowledge (**Load adapter knowledge first**, above).
+4. Execute the instructions with the full original `$ARGUMENTS` unchanged. The reference file uses `<SKILL_DIR>` for paths to adapter knowledge (e.g. `<SKILL_DIR>/adapters/zendesk/zendesk.md`).
 
 **If EXPLORE:**
 
 1. Print: `Routing to salto-explore workflow...`
 2. Read `<SKILL_DIR>/references/salto-explore.md` into context.
-3. Execute the instructions with the full original `$ARGUMENTS` unchanged.
+3. Load adapter knowledge (**Load adapter knowledge first**, above).
+4. Execute the instructions with the full original `$ARGUMENTS` unchanged.
 
 **If AMBIGUOUS:**
 Ask exactly: "Do you want to (1) make a change and deploy it, (2) promote a deployment that is already deployed to another environment, or (3) explore/query the current state without making changes?"

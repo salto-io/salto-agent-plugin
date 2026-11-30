@@ -166,14 +166,9 @@ From here on, **every CLI call that targets an env uses `--target-env-id "<ENV_U
 - GitHub remote: `gh auth status` → `GH_AVAILABLE=true|false`.
 - Azure DevOps remote: `az repos -h` → `AZ_AVAILABLE=true|false`.
 
-### Step 3b: Load adapter knowledge (conditional)
+### Step 3b: Check adapter knowledge
 
-For each adapter in `ADAPTER_LIST`, read its knowledge file if one is bundled with this skill: `<SKILL_DIR>/adapters/<adapter>/<adapter>.md` (`<SKILL_DIR>` is this skill's folder; see SKILL.md, Step 1). Missing adapter files are silently skipped — they are enrichment, not a requirement.
-
-**Salesforce sub-adapters (CPQ / RLM-RCA):** for the `salesforce` adapter, also inspect the workspace data config (`fetch.data.includeObjects` in `salto.config/adapters/salesforce/salesforce.nacl`) and additionally read the matching sub-adapter file:
-
-- `includeObjects` contains `SBQQ__` or `sbaa__` → `<SKILL_DIR>/adapters/salesforce/cpq.md`.
-- `includeObjects` contains RLM objects (`ProductClassification`, `AttributeDefinition`, `RateCard`, `ProductSellingModel`, …) → `<SKILL_DIR>/adapters/salesforce/rlm.md`. (RLM is Salesforce's Revenue Cloud Advanced / **RCA** — same product, renamed; our code still calls it RLM.)
+The router loaded the adapter knowledge before this workflow started (SKILL.md, Step 3, **Load adapter knowledge first**). If you have not done that yet, do it now, before you read or edit any NACL. If `ADAPTER_LIST` names an adapter whose file you have not read, read `<SKILL_DIR>/adapters/<adapter>/<adapter>.md` too (plus the Salesforce sub-adapter files, SKILL.md Step 1). Missing adapter files are skipped silently.
 
 ### Steps 4–5: Create the worktree and state dir — one CLI call
 

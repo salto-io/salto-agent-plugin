@@ -168,7 +168,7 @@ From here on, **every CLI call that targets an env uses `--target-env-id "<ENV_U
 
 ### Step 3b: Check adapter knowledge
 
-The router loaded the adapter knowledge before this workflow started (SKILL.md, Step 3, **Load adapter knowledge first**). If you have not done that yet, do it now, before you read or edit any element NACL. If `ADAPTER_LIST` names an adapter whose file you have not read, read `<SKILL_DIR>/adapters/<adapter>/<adapter>.md` too (plus the Salesforce sub-adapter files, SKILL.md Step 1). Missing adapter files are skipped silently.
+The router loaded the adapter knowledge before this workflow started (SKILL.md, Step 3, **Load adapter knowledge first**). If you have not done that yet, do it now, before you read or edit any element NACL. Map `ADAPTER_LIST` through `accountToServiceName` the same way (SKILL.md, Step 3). If that gives an adapter whose file you have not read, read `<SKILL_DIR>/adapters/<adapter>/<adapter>.md` too (plus the Salesforce sub-adapter files, SKILL.md Step 1). Missing adapter files are skipped silently.
 
 ### Steps 4–5: Create the worktree and state dir — one CLI call
 

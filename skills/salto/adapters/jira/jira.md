@@ -17,9 +17,9 @@ jira.<type_name>.instance.<element_name>
 - All the same: `Engineering Review` → `Engineering_Review@s`, `Waiting for Support` → `Waiting_for_Support@s` (not `@ss`).
 - Not all the same, so every code is written: `Sales: Lead Workflow` → `Sales__Lead_Workflow@fss`, `Follow-up tasks` → `Follow_up_tasks@bs` (hyphen, space; not `@b` or `@s`).
 
-Check every id before you write it: count the `_` before the `@`. The suffix has exactly that many codes (`zd` and `_00233` are one code each). The only exceptions: one code when all the ORIGINAL characters were the same (all spaces → `@s`), and no suffix when all of them were real `_`.
+Check every id before you write it: count the `_` in `<element_name>` (the part after `.instance.`) before the `@`. The suffix has exactly that many codes (`zd` and `_00233` are one code each). The only exceptions: one code when all the replaced characters were the same (all spaces → `@s`), and no suffix when all of them were real `_`.
 
-Codes: `s` space, `b` `-`, `f` `:`, `v` `.`, `d` `/`, `u` `_`, `t` `'`, `j` `(`, `k` `)`, `e` `&`, `a` `?`, `c` `\`, `g` `|`, `h` `[`, `i` `]`, `l` `!`, `m` `@`, `n` `#`, `o` `*`, `p` `%`, `q` `;`, `r` `"`, `w` `^`, `x` `<`, `y` `>`, `za` backtick, `zb` `~`, `zc` `$`, `zd` `,`, `ze` `+`. Any other character's code is `_` plus its 5-digit decimal UTF-16 code: `Café` → `Caf_@_00233`. An emoji is two UTF-16 units, so it becomes two `_` and two codes; for names with emoji, copy the id from a fetched element.
+Codes: `s` space, `b` `-`, `f` `:`, `v` `.`, `d` `/`, `u` `_`, `t` `'`, `j` `(`, `k` `)`, `e` `&`, `a` `?`, `c` `\`, `g` `|`, `h` `[`, `i` `]`, `l` `!`, `m` `@`, `n` `#`, `o` `*`, `p` `%`, `q` `;`, `r` `"`, `w` `^`, `x` `<`, `y` `>`, `za` backtick, `zb` `~`, `zc` `$`, `zd` `,`, `ze` `+`. Any other character's code is `_` plus its 5-digit decimal UTF-16 code: `Café` → `Caf_@_00233`. Each UTF-16 unit counts as one character, so an emoji can become one to four `_` and codes (`✅ Done` → `__Done@_09989s`, `fire 🔥` → `fire___@s_55357_56613`).
 
 Statuses and fields differ:
 

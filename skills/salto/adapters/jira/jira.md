@@ -12,7 +12,16 @@ An element is **declared** as `jira.<type_name> <element_name> { ... }` and **re
 jira.<type_name>.instance.<element_name>
 ```
 
-`<element_name>` is the element's name, case kept. A name made only of letters, digits and `_` is used as-is (`Story`). Otherwise every other character is replaced by `_` and an `@` suffix lists one code per escaped character, underscores included: `s` space, `f` colon, `b` hyphen, `v` dot, `d` slash, `zd` comma, `u` underscore. When every escaped character is the same, the code appears only once. For example, `Engineering Review` becomes `Engineering_Review@s`, `Waiting for Support` becomes `Waiting_for_Support@s` (not `@ss`), and `Sales: Lead Workflow` becomes `Sales__Lead_Workflow@fss`. Statuses and fields differ:
+`<element_name>` is the element's name, case kept. A name made only of ASCII letters, digits and `_` is used as-is (`Story`), except that a name made only of digits gets a bare `@` (`2024` → `2024@`). Otherwise every character that is not an ASCII letter or digit (`_` too) becomes `_`, and an `@` suffix lists one code per replaced character, in order. When **all** the replaced characters are the same, the code is written only once:
+
+- All the same: `Engineering Review` → `Engineering_Review@s`, `Waiting for Support` → `Waiting_for_Support@s` (not `@ss`).
+- Not all the same, so every code is written: `Sales: Lead Workflow` → `Sales__Lead_Workflow@fss`, `Bugs - Web Team` → `Bugs___Web_Team@sbss` (space, hyphen, space, space; not `@s`).
+
+Check every id before you write it: count the `_` before the `@`. The suffix has exactly that many codes (`zd` and `_00233` are one code each), or one code when they are all the same character, or no suffix when they are all real underscores.
+
+Codes: `s` space, `b` `-`, `f` `:`, `v` `.`, `d` `/`, `u` `_`, `t` `'`, `j` `(`, `k` `)`, `e` `&`, `a` `?`, `c` `\`, `g` `|`, `h` `[`, `i` `]`, `l` `!`, `m` `@`, `n` `#`, `o` `*`, `p` `%`, `q` `;`, `r` `"`, `w` `^`, `x` `<`, `y` `>`, `za` backtick, `zb` `~`, `zc` `$`, `zd` `,`, `ze` `+`. Any other character's code is `_` plus its 5-digit character code: `Café` → `Caf_@_00233`.
+
+Statuses and fields differ:
 
 - **Status** ids are lowercased: `In Progress` → `jira.Status.instance.in_progress@s`.
 - **Custom field** ids are `<name>__<type>__c`, escaped as one string: `Risk Score` (type `…:float`) → `jira.Field.instance.Risk_Score__float__c@suuuu`. Salto doesn't use `customfield_10001` as the element id.

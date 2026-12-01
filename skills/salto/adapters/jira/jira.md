@@ -19,7 +19,7 @@ jira.<type_name>.instance.<element_name>
 
 Check every id before you write it: count the `_` in `<element_name>` (the part after `.instance.`) before the `@`. The suffix has exactly that many codes (`zd` and `_00233` are one code each). The only exceptions: one code when all the replaced characters were the same (all spaces → `@s`), and no suffix when all of them were real `_`.
 
-Codes: `s` space, `b` `-`, `f` `:`, `v` `.`, `d` `/`, `u` `_`, `t` `'`, `j` `(`, `k` `)`, `e` `&`, `a` `?`, `c` `\`, `g` `|`, `h` `[`, `i` `]`, `l` `!`, `m` `@`, `n` `#`, `o` `*`, `p` `%`, `q` `;`, `r` `"`, `w` `^`, `x` `<`, `y` `>`, `za` backtick, `zb` `~`, `zc` `$`, `zd` `,`, `ze` `+`. Any other character's code is `_` plus its 5-digit decimal UTF-16 code: `Café` → `Caf_@_00233`. Each UTF-16 unit counts as one character, so an emoji can become one to four `_` and codes (`✅ Done` → `__Done@_09989s`, `fire 🔥` → `fire___@s_55357_56613`).
+Codes: `s` space, `b` `-`, `f` `:`, `v` `.`, `d` `/`, `u` `_`, `t` `'`, `j` `(`, `k` `)`, `e` `&`, `a` `?`, `c` `\`, `g` `|`, `h` `[`, `i` `]`, `l` `!`, `m` `@`, `n` `#`, `o` `*`, `p` `%`, `q` `;`, `r` `"`, `w` `^`, `x` `<`, `y` `>`, `za` backtick, `zb` `~`, `zc` `$`, `zd` `,`, `ze` `+`. Any other character's code is `_` plus its 5-digit decimal UTF-16 code: `Café` → `Caf_@_00233`. Each UTF-16 unit counts as one character, so an emoji can become one or more `_` and codes (`✅ Done` → `__Done@_09989s`, `fire 🔥` → `fire___@s_55357_56613`).
 
 Statuses and fields differ:
 

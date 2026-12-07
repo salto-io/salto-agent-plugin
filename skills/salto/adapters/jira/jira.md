@@ -17,7 +17,7 @@ jira.<type_name>.instance.<element_name>
 - All the same: `Engineering Review` → `Engineering_Review@s`, `Waiting for Support` → `Waiting_for_Support@s` (not `@ss`).
 - Not all the same, so every code is written: `Sales: Lead Workflow` → `Sales__Lead_Workflow@fss`, `Follow-up tasks` → `Follow_up_tasks@bs` (hyphen, space; not `@b` or `@s`).
 
-Before you write a new id, write out the replaced characters in order, each with its code, then build the suffix: `Follow-up tasks` → `-` `b`, space `s` → not all the same → `Follow_up_tasks@bs`. A hyphen `-` is always `b`, even inside a word; only a space is `s`. A dash like `–` is not a hyphen: `a–b` → `a_b@_08211`. Then check the count: the suffix has one code per `_` in `<element_name>` (the part after `.instance.`) before the `@` (`zd` and `_00233` are one code each). The only exceptions: one code when all the replaced characters were the same (all spaces → `@s`), and no suffix when all of them were real `_`.
+Before you write a new id, write out the replaced characters in order, each with its code, then build the suffix: `Follow-up tasks` → `-` `b`, space `s` → not all the same → `Follow_up_tasks@bs`. A hyphen is always `b`, also inside a word; only a space is `s`. Then check the count: the suffix has one code per `_` in `<element_name>` (the part after `.instance.`) before the `@` (`zd` and `_00233` are one code each). The only exceptions: one code when all the replaced characters were the same (all spaces → `@s`), and no suffix when all of them were real `_`.
 
 Codes: `s` space, `b` `-`, `f` `:`, `v` `.`, `d` `/`, `u` `_`, `t` `'`, `j` `(`, `k` `)`, `e` `&`, `a` `?`, `c` `\`, `g` `|`, `h` `[`, `i` `]`, `l` `!`, `m` `@`, `n` `#`, `o` `*`, `p` `%`, `q` `;`, `r` `"`, `w` `^`, `x` `<`, `y` `>`, `za` backtick, `zb` `~`, `zc` `$`, `zd` `,`, `ze` `+`. Any other character's code is `_` plus its 5-digit decimal UTF-16 code: `Café` → `Caf_@_00233`. Each UTF-16 unit counts as one character, so an emoji can become one or more `_` and codes (`✅ Done` → `__Done@_09989s`, `fire 🔥` → `fire___@s_55357_56613`).
 
@@ -261,7 +261,7 @@ jira.ProjectRoleMembership Platform_group_platform_team@uub {
 ### Adding a filter
 
 1. Create `jira.Filter <filter name> { ... }`: the element id comes from the filter's `name`, escaped as above. Set `name` and `jql` (a template, see **References and IDs**).
-2. Leave out `owner` unless the user names one. Jira makes the Jira user that Salto deploys with the owner (not the person who asked), and the next fetch adds it. Don't copy `owner` from another filter: that gives the new filter to another person.
+2. Leave out `owner` unless the user names one. The owner becomes the Jira user that Salto connects with, which may be a different person from the one who asked. The next fetch adds it. Don't copy `owner` from another filter: that gives the new filter to another person.
 
 ### Modifying a workflow
 

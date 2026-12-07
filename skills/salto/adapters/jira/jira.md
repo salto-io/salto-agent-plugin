@@ -17,7 +17,7 @@ jira.<type_name>.instance.<element_name>
 - All the same: `Engineering Review` → `Engineering_Review@s`, `Waiting for Support` → `Waiting_for_Support@s` (not `@ss`).
 - Not all the same, so every code is written: `Sales: Lead Workflow` → `Sales__Lead_Workflow@fss`, `Follow-up tasks` → `Follow_up_tasks@bs` (hyphen, space; not `@b` or `@s`).
 
-Check every id before you write it: count the `_` in `<element_name>` (the part after `.instance.`) before the `@`. The suffix has exactly that many codes (`zd` and `_00233` are one code each). The only exceptions: one code when all the replaced characters were the same (all spaces → `@s`), and no suffix when all of them were real `_`.
+Before you write a new id, write out the replaced characters in order, each with its code, then build the suffix: `Follow-up tasks` → `-` `b`, space `s` → not all the same → `Follow_up_tasks@bs`. A hyphen is always `b`, also inside a word; only a space is `s`. Then check the count: the suffix has one code per `_` in `<element_name>` (the part after `.instance.`) before the `@` (`zd` and `_00233` are one code each). The only exceptions: one code when all the replaced characters were the same (all spaces → `@s`), and no suffix when all of them were real `_`.
 
 Codes: `s` space, `b` `-`, `f` `:`, `v` `.`, `d` `/`, `u` `_`, `t` `'`, `j` `(`, `k` `)`, `e` `&`, `a` `?`, `c` `\`, `g` `|`, `h` `[`, `i` `]`, `l` `!`, `m` `@`, `n` `#`, `o` `*`, `p` `%`, `q` `;`, `r` `"`, `w` `^`, `x` `<`, `y` `>`, `za` backtick, `zb` `~`, `zc` `$`, `zd` `,`, `ze` `+`. Any other character's code is `_` plus its 5-digit decimal UTF-16 code: `Café` → `Caf_@_00233`. Each UTF-16 unit counts as one character, so an emoji can become one or more `_` and codes (`✅ Done` → `__Done@_09989s`, `fire 🔥` → `fire___@s_55357_56613`).
 
@@ -27,7 +27,7 @@ Statuses and fields differ:
 - **Custom field** ids are `<name>__<type>__c`, escaped as one string: `Risk Score` (type `…:float`) → `jira.Field.instance.Risk_Score__float__c@suuuu`. Salto doesn't use `customfield_10001` as the element id.
 - **System field** ids are `<name>__<type>`, with no `__c` (only custom fields end with `__c`). The type is the field's `schema.type`: `Assignee` → `jira.Field.instance.Assignee__user`, `Due date` → `jira.Field.instance.Due_date__date@suu`. A system field with no `schema` is just its name: `jira.Field.instance.Images`. Some fields that look built-in are custom fields, so they end with `__c`: `Sprint__gh_sprint__c@uubuu`, `Start_date__datepicker__c@suuuu`.
 
-When in doubt, copy the id from an existing fetched element rather than deriving it.
+When in doubt, copy the id from an existing fetched element rather than deriving it: from the line that declares it (`jira.Project Sales_Ops@s {`) or from a reference to it. Never take an id from a file or folder name, because paths drop the `@` suffix (`Sales_Ops/Sales_Ops.nacl` declares `Sales_Ops@s`).
 
 ### Core element types
 
@@ -257,6 +257,11 @@ jira.ProjectRoleMembership Platform_group_platform_team@uub {
 2. **Reference, don't inline, all schemes** — `workflowScheme`, `issueTypeScheme`, `permissionScheme`, `notificationScheme`, `fieldConfigurationScheme` should all be references to existing scheme elements. Creating a project that references not-yet-existing schemes makes Salto's planner unhappy.
 3. The project lead is `leadAccountId = { id = "<accountId>" }` (Cloud account id; on Server / DC, the username). Jira rejects projects without a valid lead.
 4. After create, the project shows up in subsequent fetches with auto-generated stuff (default board, default issue type screen scheme bindings). Don't try to predict these in your NACL — let the post-deployment fetch surface them.
+
+### Adding a filter
+
+1. Create `jira.Filter <filter name> { ... }`: the element id comes from the filter's `name`, escaped as above. Set `name` and `jql` (a template, see **References and IDs**).
+2. Leave out `owner` unless the user names one. Jira makes the deploying user the owner, and the next fetch adds it. Don't copy `owner` from another filter: that gives the new filter to another person.
 
 ### Modifying a workflow
 

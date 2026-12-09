@@ -100,11 +100,23 @@ Keywords that signal EXPLORE: `what`, `show`, `list`, `which`, `how many`, `expl
 
 ## Step 3: Act on classification
 
+### Load adapter knowledge first (DEPLOY and EXPLORE)
+
+Do this right after you read the route's workflow file, before you follow any of its steps (its CLI checks included), and before you read, edit or write any element NACL (reading files under `salto.config/` for this step is fine). Get the adapter files' content before your first element NACL read: never in the same batch of tool calls as an element NACL read. It needs no network or `salto-cli` commands, so do it even when you won't run any:
+
+1. Workspace: the `--workspace` path in `$ARGUMENTS` (resolve it to an absolute path first), else the current folder if it holds `salto.config/workspace.nacl`. If there is neither, skip this step.
+2. Adapters: glob `<workspace>/salto.config/adapters/*/*.nacl` (`salto.config/adapters/*` finds nothing, because that folder holds only folders). The parent folder of each match, counted once, is an account name: `salto.config/adapters/jira/jira.nacl` → `jira` (the list `salto-cli deployment preflight` reports as `workspace.adapters`). Map every name through `accountToServiceName` in `<workspace>/salto.config/envs.nacl` (for example `jira_prod = "jira"`). A name that is not listed in any env's `accountToServiceName` is the adapter itself.
+3. For each adapter, read `<SKILL_DIR>/adapters/<adapter>/<adapter>.md` if it exists (skip missing ones silently), plus the Salesforce sub-adapter files (Step 1).
+
+For a renamed account, use the account name in place of the adapter name in the workspace's element ids and file paths (`jira_prod.Field.instance.…`, `salto.config/adapters/jira_prod/jira_prod.nacl`); this skill's own adapter files keep the adapter name (`<SKILL_DIR>/adapters/jira/jira.md`).
+
+The adapter files hold the element id and NACL shape rules. Without them, new ids and keys often don't match what Salto fetches.
+
 **If MIGRATE:**
 
 1. Print: `Routing to cpq-to-rlm-migration workflow...`
 2. Read `<SKILL_DIR>/adapters/salesforce/cpq-to-rlm-migration.md` into context.
-3. Execute the instructions with the full original `$ARGUMENTS` unchanged. That workflow loads both `<SKILL_DIR>/adapters/salesforce/cpq.md` and `<SKILL_DIR>/adapters/salesforce/rlm.md`, reads the CPQ source read-only, **stops to ask the user about lossy/ambiguous areas it can't decide from the data (a Clarification Gate — mandatory even in auto mode; never fabricate selling models/terms/prices/rule behavior)**, and stops again at a human gate before any real deploy.
+3. Execute the instructions with the full original `$ARGUMENTS` unchanged. That workflow loads `<SKILL_DIR>/adapters/salesforce/salesforce.md`, `<SKILL_DIR>/adapters/salesforce/cpq.md` and `<SKILL_DIR>/adapters/salesforce/rlm.md`, reads the CPQ source read-only, **stops to ask the user about lossy/ambiguous areas it can't decide from the data (a Clarification Gate — mandatory even in auto mode; never fabricate selling models/terms/prices/rule behavior)**, and stops again at a human gate before any real deploy.
 
 **If PROMOTE:**
 
@@ -116,13 +128,15 @@ Keywords that signal EXPLORE: `what`, `show`, `list`, `which`, `how many`, `expl
 
 1. Print: `Routing to salto-deploy workflow...`
 2. Read `<SKILL_DIR>/references/salto-deploy.md` into context.
-3. Execute the instructions with the full original `$ARGUMENTS` unchanged. The reference file uses `<SKILL_DIR>` for paths to adapter knowledge (e.g. `<SKILL_DIR>/adapters/zendesk/zendesk.md`).
+3. Load adapter knowledge (**Load adapter knowledge first**, above).
+4. Execute the instructions with the full original `$ARGUMENTS` unchanged. The reference file uses `<SKILL_DIR>` for paths to adapter knowledge (e.g. `<SKILL_DIR>/adapters/zendesk/zendesk.md`).
 
 **If EXPLORE:**
 
 1. Print: `Routing to salto-explore workflow...`
 2. Read `<SKILL_DIR>/references/salto-explore.md` into context.
-3. Execute the instructions with the full original `$ARGUMENTS` unchanged.
+3. Load adapter knowledge (**Load adapter knowledge first**, above).
+4. Execute the instructions with the full original `$ARGUMENTS` unchanged.
 
 **If AMBIGUOUS:**
 Ask exactly: "Do you want to (1) make a change and deploy it, (2) promote a deployment that is already deployed to another environment, or (3) explore/query the current state without making changes?"

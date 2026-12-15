@@ -343,9 +343,11 @@ Outcome handling: success → print `Ticket: commented on <TICKET_REF>`; failure
 
 ### Step 11: SaaS fix loop (only when relevant Error-severity changeErrors remain; max: --max-saas-iterations, default 3)
 
-Each iteration: fix the files in `WORKTREE_PATH` based on `changeErrors.relevant`. When `SFDX_MODE`, an error on Salesforce metadata is fixed in its SFDX source file (for example `salesforce.Account.field.Foo__c` → `force-app/main/default/objects/Account/fields/Foo__c.field-meta.xml`); an error on an element the workspace folder holds (for example a record) is fixed in its NACL. Then push and re-preview (`deployment preview` pulls the new commits into the deployment and recomputes the plan — do NOT re-run `ship` here):
+Each iteration: first pull the PR branch. Salto can push its own commits to it after a preview (seen on an SFDX env with preview errors: "Apply pull request changes", which removed the rejected file, and "Deployment Creation"), and a push without them is rejected. Pull before you edit, so the pull can't conflict with your fix. Then fix the files in `WORKTREE_PATH` based on `changeErrors.relevant`. When `SFDX_MODE`, an error on Salesforce metadata is fixed in its SFDX source file (for example `salesforce.Account.field.Foo__c` → `force-app/main/default/objects/Account/fields/Foo__c.field-meta.xml`); an error on an element the workspace folder holds (for example a record) is fixed in its NACL. Then push and re-preview (`deployment preview` pulls the new commits into the deployment and recomputes the plan — do NOT re-run `ship` here):
 
 ```
+git -C "<WORKTREE_PATH>" pull --rebase origin <BRANCH>
+# ...edit the files...
 <STAGE>
 git -C "<WORKTREE_PATH>" commit -m "fix: <error summary>"
 git -C "<WORKTREE_PATH>" push origin <BRANCH>

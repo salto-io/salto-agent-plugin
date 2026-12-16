@@ -25,7 +25,7 @@ In both of these modes, state is downloaded directly from the target environment
 ## Guardrails
 
 - All edits happen inside a git worktree on a `salto/<task-slug>` branch (created by `salto-cli deployment prepare-worktree`). Never modify the user's working tree.
-- Never push until the local plan is clean (zero relevant `changeErrors`). If `validate-local` fails for any reason, stop — do not push.
+- Never push until the local plan is clean (zero relevant `changeErrors`). If `validate-local` fails for any reason, stop — do not push. Exception: an SFDX env (`SFDX_MODE`, Step 3) has no local check. There the SaaS preview is the check (Steps 6 and 8).
 - Never force-push to any branch outside `salto/*`.
 - Stop immediately on auth or credential errors. Report clearly and do not attempt to debug credentials.
 - A request to promote / move / copy an already-deployed deployment to another env always uses Promote mode (`deployment create from-deployments`). Never re-apply its changes by editing NACLs on the target branch: that deploys an untested re-creation. If the source deployment can't be found, ask the user; if the promote fails, stop and report.
@@ -49,7 +49,7 @@ This skill **only** supports the case where the PR it opens targets the same bra
   "workspace": { "path": "...", "uid": "...", "format": "cloud|legacy", "adapters": ["netsuite"], "envs": [{ "name": "ns1", "id": "<uuid>" }] },
   "git": { "root": "...", "currentBranch": "main", "dirty": false, "remoteUrl": "...", "remote": { "provider": "github", "repo": "owner/repo" }, "remoteReachable": true },
   "auth": { "tokenPresent": true, "ok": true },
-  "env": { "envId": "<uuid>", "envName": "ns1", "orgId": "<uuid>", "gitDetails": { "provider": "GITHUB", "repoName": "owner/repo", "remoteBranchName": "main" } },
+  "env": { "envId": "<uuid>", "envName": "ns1", "orgId": "<uuid>", "gitDetails": { "provider": "GITHUB", "repoName": "owner/repo", "remoteBranchName": "main", "remoteBranchAdapterFormat": "NACL|SFDX|null" } },
   "branchMatch": { "currentBranch": "main", "envTrackedBranch": "main", "match": true }
 }
 ```
@@ -62,7 +62,9 @@ For Azure DevOps remotes, `git.remote` is `{ "provider": "azure", "organization"
 { "branch": "salto/<slug>-<ts>", "worktreePath": "...", "stateDir": "...", "gitRoot": "...", "baseBranch": "main", "baseCommit": "<sha>" }
 ```
 
-`salto-cli deployment ship --workspace <worktree> --target-env-id <id> --title <t> --body-file <f> --base <branch> --allow-warnings` — the whole post-edit tail in one call: commit NACL changes, push, open (or reuse) the GitHub PR, create the Salto deployment from it, wait for the SaaS preview, print the plan summary. With `--allow-warnings` (always pass it — warnings are surfaced in `changeErrors.relevant` for you to report): exit 0 = preview clean or warnings only; exit 3 = Error-severity changeErrors remain (the PR and deployment still exist — continue with the fix loop). Supports GitHub (PR via `gh`) and Azure DevOps (PR via the ADO REST API — requires the `AZURE_DEVOPS_EXT_PAT` env var, a Personal Access Token with Code Read & Write scope; `preflight` warns when it's missing on an ADO remote and reports `git.adoPatPresent`). Other hosts use the granular fallback.
+`worktreePath` is a copy of the whole repo (`gitRoot`), not of the workspace folder. When the workspace is a subfolder of the repo (e.g. `nacl/` in an SFDX repo), it is the same subfolder inside the worktree.
+
+`salto-cli deployment ship --workspace <worktree> --target-env-id <id> --title <t> --body-file <f> --base <branch> --allow-warnings` — the whole post-edit tail in one call: commit all changed files, push, open (or reuse) the GitHub PR, create the Salto deployment from it, wait for the SaaS preview, print the plan summary. With `--allow-warnings` (always pass it — warnings are surfaced in `changeErrors.relevant` for you to report): exit 0 = preview clean or warnings only; exit 3 = Error-severity changeErrors remain (the PR and deployment still exist — continue with the fix loop). Supports GitHub (PR via `gh`) and Azure DevOps (PR via the ADO REST API — requires the `AZURE_DEVOPS_EXT_PAT` env var, a Personal Access Token with Code Read & Write scope; `preflight` warns when it's missing on an ADO remote and reports `git.adoPatPresent`). Other hosts use the granular fallback.
 
 ```json
 {
@@ -101,10 +103,11 @@ Follow these steps in order. Stop and report clearly if any step fails.
 
 ### Step 1: Resolve workspace
 
-If `--workspace <path>` is in `$ARGUMENTS`, use that path. Otherwise check if the current working directory contains `salto.config/workspace.nacl`:
+Start from the `--workspace <path>` in `$ARGUMENTS`, or the current working directory if there is none. Check if that folder contains `salto.config/workspace.nacl`:
 
-- If yes → use CWD silently as the workspace. Print: `Using workspace: <cwd>`
-- If no → stop: "Current directory is not a Salto workspace. Re-run with `--workspace <path>`."
+- If yes → use it as the workspace. Print: `Using workspace: <folder>`
+- If no, but exactly one direct subfolder of it has `salto.config/workspace.nacl` (an SFDX repo keeps the Salto workspace in a subfolder, usually `nacl/`) → use that subfolder. Print: `Using workspace: <subfolder>`
+- Otherwise → stop: "<folder> is not a Salto workspace. Re-run with `--workspace <path>`."
 
 Store the resolved absolute path as `WORKSPACE`.
 
@@ -157,8 +160,11 @@ Interpret the JSON:
   - `ADAPTER_LIST` = `workspace.adapters`
   - `ORIGINAL_BRANCH` = `git.currentBranch` (this is the PR's base branch)
   - `GIT_PROVIDER` = `git.remote.provider`; for github also `GITHUB_REPO` = `git.remote.repo`; for azure also `ADO_ORG`/`ADO_PROJECT`/`ADO_REPO` from `git.remote`.
+  - `WORKSPACE_SUBDIR` = the output of `git -C "<WORKSPACE>" rev-parse --show-prefix`: the workspace folder inside the repo (empty when the workspace is the repo root; `nacl/` in an SFDX repo).
+  - `SFDX_MODE` = true when `env.gitDetails.remoteBranchAdapterFormat` is `SFDX`, else false. In an SFDX env the repo keeps Salesforce metadata as SFDX source (usually `force-app/`), outside the Salto workspace folder.
+  - `STAGE` = the command that stages the change: `git -C "<WORKTREE_PATH>" add -A` when `SFDX_MODE` (the change is SFDX files outside the workspace folder), else `git -C "<WORKTREE_PATH>" add -- '*.nacl'`. Every step below that stages uses `STAGE`.
 
-  Print: `Workspace: <uid> | Env: <ENV_NAME> | UUID: <ENV_UUID> | Adapters: <ADAPTER_LIST> | Git: <provider> <repo> @ <ORIGINAL_BRANCH>`
+  Print: `Workspace: <uid> | Env: <ENV_NAME> | UUID: <ENV_UUID> | Adapters: <ADAPTER_LIST> | Git: <provider> <repo> @ <ORIGINAL_BRANCH>`. When `SFDX_MODE`, also print: `SFDX env: local validation will be skipped. The SaaS preview is the check.`
 
 From here on, **every CLI call that targets an env uses `--target-env-id "<ENV_UUID>"`** — never the env-name form (env names are not unique across orgs).
 
@@ -178,13 +184,15 @@ salto-cli deployment prepare-worktree --workspace "<WORKSPACE>" --slug "<task-sl
 
 `--pull` fast-forwards `ORIGINAL_BRANCH` from origin first, so the local plan runs against the freshest base (skipping it would surface other people's already-deployed changes as noise). The command fails with a clear message on a dirty working tree, detached HEAD, or a diverged branch — print the error and stop; those need the user's hands.
 
-From the JSON, store: `BRANCH`, `WORKTREE_PATH`, `STATE_DIR`.
+From the JSON, store: `BRANCH`, `WORKTREE_PATH`, `STATE_DIR`. Set `WORKTREE_WORKSPACE` = `<WORKTREE_PATH>/<WORKSPACE_SUBDIR>` (just `WORKTREE_PATH` when `WORKSPACE_SUBDIR` is empty). Commands that read the Salto workspace (`validate-local`) use `WORKTREE_WORKSPACE`. `git` commands and `ship` use `WORKTREE_PATH`.
 
-All subsequent NACL edits happen inside `WORKTREE_PATH`. `ORIGINAL_BRANCH` is the `--base` of the eventual PR.
+All subsequent edits happen inside `WORKTREE_PATH`. `ORIGINAL_BRANCH` is the `--base` of the eventual PR.
 
 ### Step 6: Local edit and validate loop (max: --max-local-iterations, default 5)
 
-Repeat until the plan is clean or the limit is reached:
+**When `SFDX_MODE`**: make the edit (6a) once, then skip the rest of Step 6 and go to Step 7. Print: `Local validation skipped (SFDX env). The SaaS preview is the check.` Don't run `validate-local`: it reads only the Salto workspace folder, so it can't see SFDX files, and its plan would be wrong. Edit Salesforce metadata as SFDX source files (see the Salesforce adapter file, "SFDX envs").
+
+Otherwise, repeat until the plan is clean or the limit is reached:
 
 **6a. Make NACL edits**
 
@@ -195,7 +203,7 @@ Repeat until the plan is clean or the limit is reached:
 **6b. Run validate-local**
 
 ```
-salto-cli deployment validate-local --workspace "<WORKTREE_PATH>" --target-env-id "<ENV_UUID>" --state-dir "<STATE_DIR>" --refresh-state -o summary --plan-file "<STATE_DIR>/plan.json" --allow-warnings
+salto-cli deployment validate-local --workspace "<WORKTREE_WORKSPACE>" --target-env-id "<ENV_UUID>" --state-dir "<STATE_DIR>" --refresh-state -o summary --plan-file "<STATE_DIR>/plan.json" --allow-warnings
 ```
 
 Pass `--refresh-state` **only on the first iteration** (guarantees fresh state); drop it on subsequent iterations — state doesn't change while you edit NACL locally, and re-downloading wastes time.
@@ -206,6 +214,7 @@ Read the summary from stdout:
   - Log: `Plan clean: 0 errors on my elements (<planElemIds.length> planned). Ignoring <baseline count> pre-existing baseline errors.`
   - Keep the summary values (`summary.adds/modifies/removes`, `planElemIds`, baseline counts) for the PR body in Step 9. The full plan JSON is in `<STATE_DIR>/plan.json` if you need detail.
 - `changeErrors.relevant` non-empty → note each error's `elemID`, `severity`, `message`; grep `WORKTREE_PATH` for the elemID; plan a targeted fix on the next iteration.
+- `skipped: true` (no plan) → the CLI found an SFDX project in this repo, so local validation can't check the change. Treat the run as `SFDX_MODE` from here on (also for `STAGE`), print the `reason`, and go to Step 7.
 
 **6c. If validate-local fails to run at all** (CLI exits non-zero with no parseable JSON): **do not push, do not commit** — print the exact error and stop. Exit code 3 *with* valid JSON is not a hard failure; it means the plan contains changeErrors — apply the `relevant` filter above.
 
@@ -222,9 +231,11 @@ Read the summary from stdout:
 The PR body should answer "what is this change and is it safe to deploy?". Get the changed files (stage first so brand-new files show up):
 
 ```
-git -C "<WORKTREE_PATH>" add -- '*.nacl'
-git -C "<WORKTREE_PATH>" diff --cached --name-status <ORIGINAL_BRANCH> -- '*.nacl'
+<STAGE>
+git -C "<WORKTREE_PATH>" diff --cached --name-status <ORIGINAL_BRANCH>
 ```
+
+If `git -C "<WORKTREE_PATH>" status --porcelain` prints nothing, stop: `Nothing to commit: the worktree has no changes.` Never ship an empty change. When `SFDX_MODE`, `STAGE` stages every changed file, so check that the list holds only the files you changed for this request. Unstage and delete anything else (for example a `pr-body.md` written into the worktree: it belongs in `STATE_DIR`) before you go on, because `ship` commits every changed file.
 
 Then **write the body to a file** (use your file-writing capability, not a shell heredoc — heredocs are not portable) at `<STATE_DIR>/pr-body.md`, using the Step 6 summary values:
 
@@ -252,9 +263,17 @@ Salto will create a deployment from this PR (target env: `<ENV_NAME>`, <ENV_UUID
 
 If baseline errors were ignored in Step 6, append: `> Note: N pre-existing baseline changeErrors on unrelated elements were ignored. They are not introduced by this PR.`
 
+When `SFDX_MODE`, there is no local plan: replace the whole "Plan summary" section with:
+
+```markdown
+## Validation
+
+SFDX env: no local plan. The Salto preview of this PR's deployment is the check.
+```
+
 ### Step 8: Ship — one CLI call (GitHub with gh, or Azure DevOps with AZURE_DEVOPS_EXT_PAT)
 
-**Existing-deployment mode**: skip ship. Commit and push with plain git (`git -C "<WORKTREE_PATH>" add -- '*.nacl'` / `commit` / `push -u origin <BRANCH>`), then go straight to the Step 11 preview loop with the known deployment id.
+**Existing-deployment mode**: skip ship. Commit and push with plain git (`<STAGE>` / `commit` / `push -u origin <BRANCH>`), then go straight to the Step 11 preview loop with the known deployment id.
 
 **New-deployment mode**, when either (`GIT_PROVIDER=github` AND `GH_AVAILABLE=true`) OR (`GIT_PROVIDER=azure` AND preflight reported `git.adoPatPresent: true`). (An ADO remote **without** the PAT is not a dead end — the Step 9 fallback can open the PR through a connected Azure DevOps MCP or `az`; ship is just the faster single-call path.)
 
@@ -273,7 +292,7 @@ This one command commits, pushes, opens the PR, creates the Salto deployment, wa
 Commit and push with plain git:
 
 ```
-git -C "<WORKTREE_PATH>" add -- '*.nacl'
+<STAGE>
 git -C "<WORKTREE_PATH>" commit -m "<description>"
 git -C "<WORKTREE_PATH>" push -u origin "<BRANCH>"
 ```
@@ -306,7 +325,7 @@ Salto deployment opened from Claude Code
 * Change: <description>
 * PR: <PR_URL>
 * Salto deployment: <DEPLOYMENT_ID> (target env: <ENV_NAME>)
-* Plan: +<adds> / ~<modifies> / -<removes> — local validate-local clean on touched elements
+* Plan: +<adds> / ~<modifies> / -<removes> — local validate-local clean on touched elements (when `SFDX_MODE`: the counts come from the latest SaaS preview summary, and write `local validation skipped (SFDX env); SaaS preview: <clean | N Error changeErrors>` from that preview's real result)
 
 Decisions made during this run:
 <DECISIONS_LOG entries, one bullet each — verbatim question → answer>
@@ -324,10 +343,12 @@ Outcome handling: success → print `Ticket: commented on <TICKET_REF>`; failure
 
 ### Step 11: SaaS fix loop (only when relevant Error-severity changeErrors remain; max: --max-saas-iterations, default 3)
 
-Each iteration: fix the NACLs in `WORKTREE_PATH` based on `changeErrors.relevant`, then push and re-preview (`deployment preview` pulls the new commits into the deployment and recomputes the plan — do NOT re-run `ship` here):
+Each iteration: first pull the PR branch. Salto can push its own commits to it after a preview (seen on an SFDX env with preview errors: "Apply pull request changes", which removed the rejected file, and "Deployment Creation"), and a push without them is rejected. Pull before you edit, so the pull can't conflict with your fix. Then fix the files in `WORKTREE_PATH` based on `changeErrors.relevant`. When `SFDX_MODE`, an error on Salesforce metadata is fixed in its SFDX source file (for example `salesforce.Account.field.Foo__c` → `force-app/main/default/objects/Account/fields/Foo__c.field-meta.xml`); an error on an element the workspace folder holds (for example a record) is fixed in its NACL. Then push and re-preview (`deployment preview` pulls the new commits into the deployment and recomputes the plan — do NOT re-run `ship` here):
 
 ```
-git -C "<WORKTREE_PATH>" add -- '*.nacl'
+git -C "<WORKTREE_PATH>" pull --rebase origin <BRANCH>
+# ...edit the files...
+<STAGE>
 git -C "<WORKTREE_PATH>" commit -m "fix: <error summary>"
 git -C "<WORKTREE_PATH>" push origin <BRANCH>
 salto-cli deployment preview --deployment-id "<DEPLOYMENT_ID>" -o summary --plan-file "<STATE_DIR>/preview-plan.json" --allow-warnings
@@ -362,7 +383,7 @@ Judge severity from `changeErrors.relevant[].severity` in the summary output (tr
 - 🟡 **Warnings** — no `Error`-severity entries, but one or more `Warning`-severity relevant changeErrors (these passed only because of `--allow-warnings`). List each as `elemID — message`.
 - 🔴 **Errors** — one or more `Error`-severity relevant changeErrors remain. List each as `elemID — message`.
 
-A normal clean finish shows 🟢 local / 🟢 SaaS. 🔴 only appears via the max-iterations stop paths (Steps 6d / 11).
+A normal clean finish shows 🟢 local / 🟢 SaaS. 🔴 only appears via the max-iterations stop paths (Steps 6d / 11). When `SFDX_MODE`, show the local result as `⚪ skipped (SFDX env)`.
 
 #### Post-deploy `git pull` — explicit, never automatic
 
